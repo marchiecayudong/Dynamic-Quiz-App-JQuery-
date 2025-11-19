@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Dynamic Quiz App (jQuery) — Best Enhanced Version</title>
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <style>
+    /* ========================= BEST UI — CLEAN, MODERN, SMOOTH ========================= */
+    :root{
+      --bg:#eef3f9;
+      --card:#ffffff;
+      --accent:#4a8cff;
+      --accent-dark:#2e6fe6;
+      --success:#2ecc71;
+      --danger:#ff4e4e;
+      --muted:#6b7280;
+    }
+    *{box-sizing:border-box;font-family:Inter,Arial}
+    body{margin:0;background:linear-gradient(180deg,var(--bg),#dfe7f2);padding:32px;color:#0f172a}
+    .container{max-width:900px;margin:auto}
+
+    /* HEADER */
+    header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+    h1{font-size:26px;margin:0;font-weight:700;letter-spacing:-0.5px}
+    .meta{color:var(--muted);font-size:14px}
+
+    /* CARD */
+    .card{background:var(--card);padding:22px;border-radius:16px;box-shadow:0 8px 32px rgba(0,0,0,0.07);margin-bottom:20px}
+
+    /* BUTTONS */
+    button{border:0;padding:10px 16px;border-radius:10px;font-size:15px;cursor:pointer;transition:0.2s}
+    button.primary{background:var(--accent);color:white}
+    button.primary:hover{background:var(--accent-dark)}
+    button.ghost{background:transparent;border:1px solid #c9d5e8;color:var(--accent)}
+    button.secondary{background:white;border:1px solid #d8e3f5;color:var(--accent)}
+    button.secondary:hover{background:#f0f6ff}
+
+    /* QUESTION */
+    .question{padding:16px;border-radius:14px;border:1px solid #e0e7f0;margin-bottom:14px;transition:0.3s}
+    .question:hover{box-shadow:0 4px 12px rgba(0,0,0,0.05)}
+
+    .qtitle{font-size:17px;font-weight:600;margin-bottom:6px}
+    .answers label{display:block;padding:8px 10px;border-radius:10px;margin:6px 0;cursor:pointer;border:1px solid transparent}
+    .answers label:hover{background:#f2f7ff;border-color:#dbe8ff}
+
+    /* RESULTS TEXT */
+    .result{display:none;padding:10px;margin-top:10px;border-radius:10px;font-weight:600}
+    .correct{background:#eafbf2;color:var(--success);border:1px solid #caefd8}
+    .incorrect{background:#fff1f1;color:var(--danger);border:1px solid #ffcdcd}
+
+    .pill{padding:8px 16px;background:#e8f1ff;color:var(--accent-dark);border-radius:999px;font-weight:600}
+
+    /* PROGRESS BAR */
+    .progress{height:12px;background:#d0d9e8;border-radius:999px;overflow:hidden}
+    .progress span{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent-dark));width:0%}
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>Dynamic Quiz App — Enhanced Edition</h1>
+    <div class="meta">Created by: Cayud-ong•Adaoag•Pepito Class Standing • 30 pts</div>
+  </header>
+
+  <!-- ================= QUIZ CARD ================= -->
+  <section class="card" id="quiz-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button id="show-all" class="primary">Show All</button>
+        <button id="hide-all" class="ghost">Hide All</button>
+        <button id="clear-selection" class="secondary">Clear</button>
+      </div>
+      <div>
+        <div class="pill" id="score-pill">Score: 0 / 5</div>
+        <small style="color:var(--muted)">Status: <span id="status">Not submitted</span></small>
+      </div>
+    </div>
+
+    <div id="questions"></div>
+
+    <footer style="margin-top:20px;display:flex;justify-content:space-between;align-items:center">
+      <div style="width:55%">
+        <div class="progress"><span id="progbar"></span></div>
+      </div>
+      <div style="display:flex;gap:10px">
+        <button id="prev" class="ghost">Prev</button>
+        <button id="next" class="ghost">Next</button>
+        <button id="submit" class="primary">Submit</button>
+      </div>
+    </footer>
+  </section>
+
+  <!-- ================= RESULTS CARD ================= -->
+  <section class="card" id="results-card" style="display:none">
+    <h2 style="margin:0 0 10px 0;font-size:22px">Results Summary</h2>
+    <div id="results-list"></div>
+
+    <div style="margin-top:14px;display:flex;gap:10px">
+      <button id="retry" class="primary">Retry Quiz</button>
+      <button id="download" class="secondary">Download JSON</button>
+    </div>
+  </section>
+
+</div>
+
+<script>
+$(function(){
+  /* ================= QUIZ DATA ================= */
+  const quiz=[
+    {q:"Which language is used for structuring webpages?",choices:["Python","HTML","Java","Ruby"],answer:1},
+    {q:"jQuery is mainly used for what?",choices:["Server security","DOM manipulation","Packaging apps","Machine learning"],answer:1},
+    {q:"Correct HTML tag for images:",choices:["<<img>img>","<<image>image>","<<pic>pic>","<<photo>photo>"],answer:0},
+    {q:"Symbol for CSS ID selector:",choices:[".","#","*","$"],answer:1},
+    {q:"Method triggered when DOM is ready in jQuery:",choices:["$(ready)","onload()","$(document).ready()","start()"],answer:2}
+  ];
+
+  let currentIndex=0;
+  const $questions=$('#questions');
+
+  /* ================= RENDER QUESTIONS ================= */
+  function loadQuestions(){
+    $questions.empty();
+    quiz.forEach((item,i)=>{
+      const $q=$( `
+        <div class="question" data-idx="${i}">
+          <div class="qtitle">Q${i+1}. ${item.q}</div>
+          <div class="answers"></div>
+          <div class="result"></div>
+          <div style="margin-top:10px;display:flex;gap:10px">
+            <button class="toggle-btn ghost">Hide</button>
+            <button class="check-btn secondary">Check</button>
+          </div>
+        </div>`);
+
+      item.choices.forEach((c,ci)=>{
+        $q.find('.answers').append(`<label><input type="radio" name="q${i}" value="${ci}"> ${c}</label>`);
+      });
+
+      $questions.append($q);
+    });
+
+    showOnly(0);
+  }
+
+  /* ================= SHOW ONE QUESTION ================= */
+  function showOnly(i){
+    currentIndex=i;
+    $('.question').hide();
+    const $q=$('.question').eq(i);
+    $q.show().find('.toggle-btn').text('Hide');
+    updateProgress();
+  }
+
+  /* ================= UPDATE PROGRESS BAR ================= */
+  function updateProgress(){
+    const percent=Math.round(((currentIndex+1)/quiz.length)*100);
+    $('#progbar').css('width',percent+'%');
+  }
+
+  /* ================= CHECK ANSWER ================= */
+  function showResult(idx,picked){
+    const item=quiz[idx];
+    const $q=$(`.question[data-idx=${idx}]`);
+    const $res=$q.find('.result');
+
+    if(picked===undefined){
+      $res.removeClass('correct incorrect').addClass('incorrect').text('No answer selected').show();
+      return;
+    }
+
+    const isCorrect=Number(picked)===item.answer;
+    $res.removeClass('correct incorrect')
+        .addClass(isCorrect?'correct':'incorrect')
+        .text(isCorrect?'Correct!':'Incorrect — Correct: '+item.choices[item.answer])
+        .show();
+  }
+
+  /* ================= BUTTON EVENTS ================= */
+  $('#next').click(()=>{if(currentIndex<quiz.length-1)showOnly(currentIndex+1)});
+  $('#prev').click(()=>{if(currentIndex>0)showOnly(currentIndex-1)});
+
+  $('#show-all').click(()=>{$('.question').slideDown().find('.toggle-btn').text('Hide')});
+  $('#hide-all').click(()=>{$('.question').slideUp().find('.toggle-btn').text('Show')});
+
+  $('#clear-selection').click(()=>{
+    $('input[type=radio]').prop('checked',false);
+    $('.result').hide();
+    $('#score-pill').text('Score: 0 / '+quiz.length);
+    $('#status').text('Not submitted');
+  });
+
+  $questions.on('click','.toggle-btn',function(){
+    const $ans=$(this).closest('.question').find('.answers, .result');
+    if($ans.is(':visible')){$ans.slideUp();$(this).text('Show')} else {$ans.slideDown();$(this).text('Hide')}
+  });
+
+  $questions.on('click','.check-btn',function(){
+    const $q=$(this).closest('.question');
+    const idx=+$q.attr('data-idx');
+    const picked=$q.find('input[type=radio]:checked').val();
+    showResult(idx,picked);
+  });
+
+  /* ================= SUBMIT QUIZ ================= */
+  $('#submit').click(()=>{
+    let score=0, breakdown=[];
+
+    quiz.forEach((item,i)=>{
+      const picked=$(`input[name=q${i}]:checked`).val();
+      const correct=Number(picked)===item.answer;
+      if(correct)score++;
+      breakdown.push({question:item.q,picked,pickedText:picked?item.choices[picked]:"None",correctAns:item.choices[item.answer],correct});
+      showResult(i,picked);
+    });
+
+    $('#score-pill').text(`Score: ${score} / ${quiz.length}`);
+    $('#status').text('Submitted');
+
+    $('#results-list').empty();
+    breakdown.forEach((b,i)=>{
+      $('#results-list').append(`
+        <div class="question" style="border-left:5px solid ${b.correct?'#66dfa2':'#ff9b9b'}">
+          <div style="font-weight:600">Q${i+1}. ${b.question}</div>
+          <div style="color:var(--muted);margin-top:6px">Your Answer: ${b.pickedText} <br> Correct: ${b.correctAns}</div>
+        </div>`);
+    });
+
+    $('#results-card').show();
+
+    localStorage.setItem('quizResult',JSON.stringify({score,total:quiz.length,breakdown,date:new Date().toISOString()}));
+  });
+
+  /* ================= RETRY ================= */
+  $('#retry').click(()=>{
+    $('#results-card').hide();
+    $('input[type=radio]').prop('checked',false);
+    $('.result').hide();
+    showOnly(0);
+  });
+
+  /* ================= DOWNLOAD JSON ================= */
+  $('#download').click(()=>{
+    const data=localStorage.getItem('quizResult');
+    if(!data)return alert('No results yet.');
+    const blob=new Blob([data],{type:'application/json'});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download='quiz_results.json';
+    a.click();
+  });
+
+  /* INIT */
+  loadQuestions();
+});
+</script>
+</body>
+</html>
